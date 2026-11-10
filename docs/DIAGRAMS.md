@@ -99,9 +99,9 @@ flowchart TB
     AISVC --> EVID
     EVID --> EVENTS
     EVID --> DETDATA
-    EVID --> VALID
-    VALID --> PROVIDER
+    EVID --> PROVIDER
     PROVIDER <--> MODEL
+    PROVIDER --> VALID
     VALID --> AIDATA
     AISVC --> AUDIT
     API --> OBS
@@ -233,6 +233,7 @@ flowchart LR
         VALIDATE["Validate schema and citation IDs"]
         SAFE["Safe text rendering"]
         HUMAN["Analyst decision"]
+        CONTROL["No model tools, DB credentials or response actions"]
     end
 
     subgraph External["External model-provider boundary"]
@@ -245,7 +246,7 @@ flowchart LR
     PACK --> MODEL
     MODEL --> VALIDATE --> SAFE --> HUMAN
 
-    MODEL -. "No tools / no DB credentials / no actions" .-> MODEL
+    CONTROL -.-> MODEL
 ```
 
 The event text remains untrusted even after normalization. Redaction, tenant authorization, output validation and least privilege are application controls; prompt instructions alone are not security controls.

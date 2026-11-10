@@ -1,0 +1,1 @@
+"""Sentinel sources domain module."""

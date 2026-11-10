@@ -1,0 +1,1 @@
+"""Sentinel organizations domain module."""

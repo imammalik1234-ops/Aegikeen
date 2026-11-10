@@ -1,0 +1,1 @@
+"""Sentinel identity domain module."""

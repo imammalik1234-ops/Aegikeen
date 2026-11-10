@@ -1,0 +1,36 @@
+name: Feature request
+description: Propose a scoped product or engineering improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / user need
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes that can be tested.
+    validations:
+      required: true
+  - type: dropdown
+    id: domain
+    attributes:
+      label: Area
+      options:
+        - Backend / platform
+        - Event ingestion / schema
+        - Detection / alerting
+        - Frontend / analyst experience
+        - AI investigation
+        - Infrastructure / security
+    validations:
+      required: true

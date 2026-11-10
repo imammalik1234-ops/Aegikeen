@@ -1,0 +1,1 @@
+"""Sentinel alerts domain module."""

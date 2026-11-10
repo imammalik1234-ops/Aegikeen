@@ -1,0 +1,1 @@
+"""Sentinel events domain module."""

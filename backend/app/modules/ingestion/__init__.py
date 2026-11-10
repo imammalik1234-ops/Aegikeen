@@ -1,0 +1,1 @@
+"""Sentinel ingestion domain module."""

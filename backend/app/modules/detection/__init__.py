@@ -1,0 +1,1 @@
+"""Sentinel detection domain module."""

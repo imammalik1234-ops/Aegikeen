@@ -11,7 +11,15 @@ Sentinel is a three-person, 30-day MVP project focused on a reliable security-ev
 - **Architecture:** Modular monolith with independently run API and worker processes
 - **Initial stack:** FastAPI, PostgreSQL, SQLAlchemy 2, Alembic, React, TypeScript, Docker Compose, Pytest, GitHub Actions
 
-See [`docs/SPRINT_PLAN.md`](docs/SPRINT_PLAN.md) for the delivery plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the system design, and [`docs/GITHUB_SETUP.md`](docs/GITHUB_SETUP.md) for remote repository and board setup.
+## Architecture and design
+
+- [Overall architecture](docs/ARCHITECTURE.md)
+- [System diagrams and initial ERD](docs/DIAGRAMS.md)
+- [AI architecture decision and research](docs/AI_ARCHITECTURE.md)
+- [30-day sprint plan](docs/SPRINT_PLAN.md)
+- [Sprint backlog](docs/SPRINT_BACKLOG.md)
+
+The AI design is a **proposal for team approval**. It recommends deterministic detection plus an evidence-grounded AI investigation service; it does not claim that the AI feature is already implemented.
 
 ## MVP demonstration
 
@@ -30,7 +38,7 @@ The target demonstration is one complete, traceable workflow:
 ```text
 backend/       FastAPI application, database, migrations, worker, tests
 frontend/      React + TypeScript analyst application
-docs/          Architecture, decisions, sprint plan, API/event contracts
+docs/          Architecture, AI decision, diagrams, sprint plan, API/event contracts
 infra/         Local container and deployment configuration
 .github/       CI, issue templates, pull request template
 ```
@@ -62,7 +70,7 @@ The initial scaffold only exposes a liveness endpoint. Database models, authenti
 ```bash
 cd backend
 python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check app tests
@@ -88,8 +96,8 @@ npm run dev
 - Link every PR to an issue and update the sprint board when work starts or finishes.
 - Keep PRs focused and small enough to review in one sitting.
 
-Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making the first change.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before making the first change.
 
 ## Security
 
-Never commit `.env`, real credentials, customer data, private keys, access tokens, or unredacted production logs. See [`SECURITY.md`](SECURITY.md).
+Never commit `.env`, real credentials, customer data, private keys, access tokens, or unredacted production logs. See [SECURITY.md](SECURITY.md).

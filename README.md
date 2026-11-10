@@ -11,7 +11,7 @@ Sentinel is a three-person, 30-day MVP project focused on a reliable security-ev
 - **Architecture:** Modular monolith with independently run API and worker processes
 - **Initial stack:** FastAPI, PostgreSQL, SQLAlchemy 2, Alembic, React, TypeScript, Docker Compose, Pytest, GitHub Actions
 
-See [`docs/SPRINT_PLAN.md`](docs/SPRINT_PLAN.md) for the delivery plan and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the agreed system design.
+See [`docs/SPRINT_PLAN.md`](docs/SPRINT_PLAN.md) for the delivery plan, [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the system design, and [`docs/GITHUB_SETUP.md`](docs/GITHUB_SETUP.md) for remote repository and board setup.
 
 ## MVP demonstration
 

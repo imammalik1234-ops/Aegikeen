@@ -33,4 +33,4 @@ Create one GitHub issue per task when the remote repository is ready. Tasks are 
 | SNT-27 | 4 | Observability and failure states | Abdulmalik | P1 | Correlation IDs, health/readiness, worker failures visible |
 | SNT-28 | 4 | Performance/load test | All | P1 | Baseline throughput, p95 latency and processing lag reported |
 | SNT-29 | 4 | Deployment and restore runbook | Abdulmalik | P0 | Clean deploy and backup restore steps verified |
-| SNT-30 | 4 | Demo script and release checklist | All | P0 | End-to-end demo repeatable from synthetic data |
+| SNT-30 | 4 | Demo script and release checklist | All | P0 | End-to-end demo repeatable from synthetic data |\n| SNT-31 | 1 | Review and approve AI architecture and system diagrams | All | P0 | Team signs off on AI boundaries, model evaluation plan, evidence flow and diagrams |

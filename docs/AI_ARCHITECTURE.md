@@ -83,6 +83,8 @@ Illustrative cost calculation, excluding retries and any non-token charges:
 - 8,000 input tokens + 1,000 output tokens on GPT-6.1 Sol: approximately $0.026.
 - The same token volume on GPT-6 Luna: approximately $0.0013.
 
+These illustrative calculations use the catalogue's listed standard per-token rates for the assumed request size. Actual billing can vary with context-length tier, cached tokens, processing mode, regional processing, retries and other applicable charges; verify current pricing before setting a budget.
+
 **Decision:** Start implementation against GPT-6.1 Sol as the quality baseline. Run a small comparative evaluation against GPT-6 Luna. Set the model ID through configuration (**SENTINEL_AI_MODEL**); do not scatter vendor model names across application code. Do not use Astra by default.
 
 ### 3.2 Why not self-host or fine-tune immediately?
@@ -165,6 +167,50 @@ Recommended response fields:
 - **limitations[]:** uncertainty caused by missing, redacted, delayed or sampled evidence.
 
 Do not request a single numerical confidence score unless it is calibrated and evaluated. If the UI uses low/medium/high confidence labels, describe them as model-generated qualitative assessments, not statistical probabilities.
+
+A possible Pydantic v1 schema shape for discussion (final field names and strict JSON Schema compatibility must be implemented and tested in SNT-23):
+
+```python
+from datetime import datetime
+from pydantic import BaseModel
+from typing import Literal
+
+
+class Observation(BaseModel):
+    statement: str
+    evidence_ids: list[str]
+
+
+class Hypothesis(BaseModel):
+    explanation: str
+    supporting_evidence_ids: list[str]
+    contradicting_evidence_ids: list[str]
+
+
+class TimelineItem(BaseModel):
+    occurred_at: datetime
+    description: str
+    evidence_ids: list[str]
+
+
+class RecommendedStep(BaseModel):
+    action: str
+    rationale: str
+    evidence_ids: list[str]
+    kind: Literal["read_only_check"]
+
+
+class InvestigationReport(BaseModel):
+    summary: str
+    observations: list[Observation]
+    hypotheses: list[Hypothesis]
+    unknowns: list[str]
+    timeline: list[TimelineItem]
+    recommended_steps: list[RecommendedStep]
+    limitations: list[str]
+```
+
+For Structured Outputs, make all schema keys required (use explicit empty arrays when no items apply), disallow additional object properties where supported, and handle refusal, truncation and provider errors separately. Schema adherence guarantees a response shape, not factual correctness.
 
 ### Citation validation
 

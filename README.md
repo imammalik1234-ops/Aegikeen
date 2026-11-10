@@ -41,7 +41,7 @@ infra/         Local container and deployment configuration
 
 - Docker Desktop or Docker Engine with the Compose plugin
 - Git
-- Node.js 22+ and npm (for local frontend development)
+- Node.js 24 (or 22+) and npm (for local frontend development)
 - Python 3.12+ (for local backend development; Docker is the easiest start)
 
 ### Start the stack

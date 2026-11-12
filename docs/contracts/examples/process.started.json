@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "external_event_id": "fixture-process-0001",
+  "event_class": "process",
+  "event_type": "process.started",
+  "occurred_at": "2026-11-12T08:31:04Z",
+  "payload": {
+    "pid": 4812,
+    "image": "powershell.exe",
+    "path": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "command_line": "powershell.exe -NoProfile",
+    "parent_image": "explorer.exe",
+    "user": "analyst01",
+    "host": "workstation-17"
+  }
+}

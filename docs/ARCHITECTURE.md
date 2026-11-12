@@ -26,7 +26,11 @@ flowchart TB
   AI --> UI
 ```
 
-## 3. Backend boundaries
+## 3. Contract references
+
+The implementable relational design is in [DATA_MODEL.md](DATA_MODEL.md), and the source/event/batch API contract is in [API_CONTRACTS.md](API_CONTRACTS.md). The key trade-offs are recorded in [architecture decision records](decisions/). Those documents are the detailed implementation baseline for SNT-01 and SNT-05.
+
+## 4. Backend boundaries
 
 - **API layer:** HTTP parsing, validation, authentication dependencies, response contracts.
 - **Domain modules:** identity, organizations, sources, ingestion, events, detection, alerts, incidents, audit.
@@ -36,13 +40,13 @@ flowchart TB
 
 The worker must not depend on a live HTTP request. Each request and worker unit of work owns its own SQLAlchemy session.
 
-## 4. Tenant isolation
+## 5. Tenant isolation
 
 Every tenant-owned record carries `organization_id`. The backend derives organization context from the authenticated principal and verified membership, never from an untrusted client field alone. Add PostgreSQL RLS as defense in depth after the team agrees how transaction-local tenant context is set and tested. Cross-tenant negative tests are release-blocking.
 
 Human users authenticate through OIDC. Security sources use separately managed source credentials with limited ingestion scope; store only a credential hash and show a newly created secret once. Enforce object-level authorization on every alert, incident, source, and event access.
 
-## 5. Event pipeline
+## 6. Event pipeline
 
 - Accept a bounded batch through the REST API.
 - Validate source identity, payload shape, size, timestamp and supported event type.
@@ -54,26 +58,26 @@ Human users authenticate through OIDC. Security sources use separately managed s
 
 Use a CloudEvents-inspired envelope and a deliberately limited OCSF-compatible set of event classes only after Fuad's event contract is agreed. Do not claim full CloudEvents or OCSF conformance without conformance tests.
 
-## 6. Core data entities
+## 7. Core data entities
 
 Organizations; users; memberships; roles/permissions; security sources; source credentials; ingestion batches; security events; outbox jobs; detection rules and versions; alerts; alert evidence; incidents; incident-alert associations; incident activity; audit records.
 
 Events are observations. Alerts are rule/detection outputs. Incidents are analyst workspaces that group related alerts. Keep these as separate records with explicit relationships.
 
-## 7. Detection and AI
+## 8. Detection and AI
 
 Rule-based, explainable detection is the MVP's source of truth. Each alert records the rule ID/version, match window, severity, explanation and evidence IDs. Alert grouping should be deterministic and reviewable.
 
 AI receives only a bounded evidence pack with stable IDs. Its output separates observed facts, hypotheses, unknowns and suggested investigation steps; every factual claim cites evidence IDs. Validate citations server-side. Treat logs as attacker-controlled text to reduce prompt-injection risk. AI cannot change status, severity or verdict, and cannot run tools or take response actions in the MVP. Core workflows must work when the model is unavailable.
 
-## 8. Frontend
+## 9. Frontend
 
 React + TypeScript SPA. Initial MVP screens: Overview, Alert Queue, Incident Detail. Use TanStack Query for server state, Zustand only for shared transient UI state, URL parameters for shareable filters/sorting, and virtualized lists if event/alert volumes require them. Render event content as text; escape by default. Use SSE for one-way alert updates only if polling is inadequate; updates must not reorder a row beneath the analyst's cursor.
 
-## 9. Reliability and operations
+## 10. Reliability and operations
 
 Start with Docker Compose and PostgreSQL. Use structured logs and request/correlation IDs. Health/readiness checks must distinguish API liveness from database readiness. Provide migrations, backup/restore instructions, rate and payload limits, bounded worker retries, dead-letter/failed-job visibility, and load tests. Production requires HTTPS, private database networking, managed secrets, backups/PITR, monitoring and least-privilege container/runtime settings.
 
-## 10. Deferred decisions
+## 11. Deferred decisions
 
 Redis for measured caching/shared rate limits; RabbitMQ or managed queue if PostgreSQL-backed dispatch is insufficient; Kafka/Redpanda for high-volume replayable streaming; ClickHouse/OpenSearch for demonstrated analytical/search needs; object storage for archival; Kubernetes only when operations require orchestration.

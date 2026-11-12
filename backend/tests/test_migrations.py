@@ -121,7 +121,8 @@ if sys.argv[2] == 'True':
                        if not line.startswith('from app.db import models'))
 exec(compile(source, str(environment), 'exec'), {'__name__': 'isolated_migration_environment'})
 expected = {'organizations', 'users', 'memberships', 'security_sources',
-            'source_credentials', 'ingestion_batches', 'security_events', 'outbox_jobs'}
+            'source_credentials', 'ingestion_batches', 'security_events', 'outbox_jobs',
+            'incidents', 'incident_alerts', 'incident_activities'}
 assert set(context.configure.call_args.kwargs['target_metadata'].tables) == expected
 """
     result = subprocess.run(
@@ -189,15 +190,20 @@ def test_postgres_migration_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
             assert inspect(connection).get_table_names() == ["alembic_version"]
         upgrade_verified_database(test_engine, name, config)
         with test_engine.connect() as connection:
-            assert (
-                MigrationContext.configure(connection).get_current_revision() == "0003_core_checks"
-            )
+            assert MigrationContext.configure(connection).get_current_revision() == "0004_incidents"
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
                 *Base.metadata.tables,
             }
-            assert len(domain_models) == 8
+            assert len(domain_models) == 11
             assert int(connection.scalar(text("SHOW server_version_num"))) // 10000 == 17
+        command.check(config)
+        command.downgrade(config, "0003_core_checks")
+        with test_engine.connect() as connection:
+            assert not {"incidents", "incident_alerts", "incident_activities"} & set(
+                inspect(connection).get_table_names()
+            )
+        upgrade_verified_database(test_engine, name, config)
         command.check(config)
         command.downgrade(config, "0002_core_domain")
         with test_engine.connect() as connection:
@@ -330,7 +336,7 @@ def test_postgres_migration_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
         with test_engine.connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == ("0003_core_checks")
+            ).scalar_one() == ("0004_incidents")
         command.check(config)
     finally:
         try:

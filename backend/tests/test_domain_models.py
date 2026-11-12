@@ -18,6 +18,9 @@ from sqlalchemy.orm import configure_mappers
 
 from app.db.base import Base
 from app.db.models import (
+    Incident,
+    IncidentActivity,
+    IncidentAlert,
     IngestionBatch,
     Membership,
     Organization,
@@ -38,6 +41,9 @@ MODELS = (
     Membership,
     SecuritySource,
     SourceCredential,
+    Incident,
+    IncidentAlert,
+    IncidentActivity,
     IngestionBatch,
     SecurityEvent,
     OutboxJob,
@@ -48,7 +54,7 @@ NOW = datetime.now(UTC)
 def test_registry_and_schema_conventions() -> None:
     configure_mappers()
     assert set(Base.metadata.tables) == {model.__tablename__ for model in MODELS}
-    assert len(Base.metadata.tables) == 8
+    assert len(Base.metadata.tables) == 11
     for table in Base.metadata.tables.values():
         assert all(constraint.name for constraint in table.constraints)
         for column in table.columns:
@@ -185,7 +191,20 @@ def records(domain_engine: Engine):
             IngestionBatch,
             **{**batch_values, "organization_id": other_org, "source_id": other_source},
         ).id
+        incident = insert(
+            Incident, organization_id=org, title="Case", severity="high", status="open"
+        ).id
         values = {
+            Incident: dict(organization_id=org, title="Case", severity="high", status="open"),
+            IncidentAlert: dict(organization_id=org, incident_id=incident, alert_id=uuid4()),
+            IncidentActivity: dict(
+                organization_id=org,
+                incident_id=incident,
+                actor_user_id=user,
+                action="created",
+                details={},
+                version=1,
+            ),
             Organization: dict(name="Another", slug=f"new-{uuid4().hex}", status="active"),
             User: dict(
                 oidc_issuer="https://issuer.example", oidc_subject=uuid4().hex, status="active"
@@ -533,6 +552,9 @@ REQUIRED_REFERENCES = [(model, "organization_id") for model in MODELS[2:]] + [
     (SecurityEvent, "source_id"),
     (SecurityEvent, "ingestion_batch_id"),
     (OutboxJob, "ingestion_batch_id"),
+    (IncidentAlert, "incident_id"),
+    (IncidentAlert, "alert_id"),
+    (IncidentActivity, "incident_id"),
 ]
 
 

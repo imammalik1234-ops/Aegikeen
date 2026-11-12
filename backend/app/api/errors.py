@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from starlette.responses import JSONResponse
 
+from app.modules.incidents.contracts import IncidentError
 from app.modules.ingestion.errors import IngestionError
 from app.modules.sources.errors import SourceCredentialError
 
@@ -33,6 +34,75 @@ class Problem:
 
 
 PROBLEMS = {
+    "HUMAN_AUTHORIZATION_UNAVAILABLE": Problem(
+        503,
+        "authorization-unavailable",
+        "Authorization integration unavailable",
+        "Human authorization policy is not connected.",
+    ),
+    "HUMAN_IDENTITY_UNAVAILABLE": Problem(
+        503,
+        "identity-unavailable",
+        "Identity integration unavailable",
+        "Human identity and permission verification is not connected.",
+    ),
+    "ALERT_INTEGRATION_UNAVAILABLE": Problem(
+        503,
+        "alerts-unavailable",
+        "Alert integration unavailable",
+        "Production alert persistence is not connected.",
+    ),
+    "INCIDENT_FORBIDDEN": Problem(
+        403,
+        "incident-forbidden",
+        "Incident access forbidden",
+        "This identity may not perform this operation.",
+    ),
+    "INCIDENT_NOT_FOUND": Problem(
+        404,
+        "incident-not-found",
+        "Incident not found",
+        "The incident is not available in this organization.",
+    ),
+    "ALERT_NOT_FOUND": Problem(
+        404, "alert-not-found", "Alert not found", "An alert is not available in this organization."
+    ),
+    "INCIDENT_ASSIGNEE_INVALID": Problem(
+        422,
+        "incident-assignee-invalid",
+        "Invalid assignee",
+        "An active user and membership in this organization are required.",
+    ),
+    "INCIDENT_INVALID": Problem(
+        422,
+        "incident-invalid",
+        "Invalid incident request",
+        "The request does not match the incident contract.",
+    ),
+    "INCIDENT_TRANSITION_INVALID": Problem(
+        409,
+        "incident-transition-invalid",
+        "Invalid transition",
+        "This lifecycle transition is not allowed.",
+    ),
+    "INCIDENT_VERSION_CONFLICT": Problem(
+        409,
+        "incident-version-conflict",
+        "Incident version conflict",
+        "Reload the incident before submitting this change.",
+    ),
+    "INCIDENT_ALERT_ALREADY_LINKED": Problem(
+        409,
+        "incident-alert-linked",
+        "Alert already linked",
+        "This alert is already associated with the incident.",
+    ),
+    "INCIDENT_UNAVAILABLE": Problem(
+        503,
+        "incident-unavailable",
+        "Incident storage unavailable",
+        "The incident operation could not be confirmed.",
+    ),
     "MALFORMED_JSON": Problem(
         400, "malformed-json", "Malformed JSON", "Expected valid UTF-8 JSON."
     ),
@@ -96,7 +166,7 @@ PROBLEMS = {
 def error_response(error: Exception, request_id: str) -> JSONResponse:
     # Never stringify exceptions: driver errors can contain credentials and telemetry.
     code = "INTERNAL_ERROR"
-    if isinstance(error, (IngestionError, SourceCredentialError, AdapterError)):
+    if isinstance(error, (IngestionError, SourceCredentialError, AdapterError, IncidentError)):
         candidate = error.code
         if candidate == "CREDENTIAL_STORAGE_UNAVAILABLE":
             candidate = "INGESTION_UNAVAILABLE"

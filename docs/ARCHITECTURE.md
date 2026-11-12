@@ -4,6 +4,8 @@
 
 Sentinel is a security monitoring and incident investigation MVP. The initial end-to-end path is: authenticated source → batch ingestion → durable event storage → normalization → rule evaluation → alert with evidence → analyst incident workflow → evidence-grounded AI assistance.
 
+For the visual system design, trust boundaries, sequence diagrams, ERD and deployment view, see [DIAGRAMS.md](DIAGRAMS.md). The proposed AI-specific design and model research is in [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md).
+
 ## 2. Architecture style
 
 Use a **modular monolith** with separately executed FastAPI and Python worker processes from one codebase. Do not introduce microservices, Kafka, Redis, Kubernetes, ClickHouse, or OpenSearch during the one-month MVP unless a measured requirement makes one essential.
@@ -56,19 +58,21 @@ Use a CloudEvents-inspired envelope and a deliberately limited OCSF-compatible s
 
 ## 6. Core data entities
 
-Organizations; users; memberships; roles/permissions; security sources; source credentials; ingestion batches; security events; outbox jobs; detection rules and versions; alerts; alert evidence; incidents; incident-alert associations; incident activity; audit records.
+Organizations; users; memberships; roles/permissions; security sources; source credentials; ingestion batches; security events; outbox jobs; detection rules and versions; alerts; alert evidence; incidents; incident-alert associations; incident activity; audit records; AI investigation runs; AI run evidence references.
 
-Events are observations. Alerts are rule/detection outputs. Incidents are analyst workspaces that group related alerts. Keep these as separate records with explicit relationships.
+Events are observations. Alerts are rule/detection outputs. Incidents are analyst workspaces that group related alerts. AI investigation runs are advisory artefacts and do not overwrite the incident's canonical history.
 
 ## 7. Detection and AI
 
-Rule-based, explainable detection is the MVP's source of truth. Each alert records the rule ID/version, match window, severity, explanation and evidence IDs. Alert grouping should be deterministic and reviewable.
+Rule-based, explainable detection is Sentinel's source of truth. Each alert records the rule ID/version, match window, severity, explanation and evidence IDs. Alert grouping should be deterministic and reviewable.
 
-AI receives only a bounded evidence pack with stable IDs. Its output separates observed facts, hypotheses, unknowns and suggested investigation steps; every factual claim cites evidence IDs. Validate citations server-side. Treat logs as attacker-controlled text to reduce prompt-injection risk. AI cannot change status, severity or verdict, and cannot run tools or take response actions in the MVP. Core workflows must work when the model is unavailable.
+The proposed AI investigation service receives only a bounded evidence pack that has already passed server-side authorization, tenant scoping, field allow-listing, redaction and size limits. Its output separates observations, hypotheses, unknowns and suggested investigation steps; every factual claim cites stable evidence IDs. The backend validates schema and citations before display. Treat logs as attacker-controlled text. The model has no direct database access, tools or response-action capability in the MVP.
+
+The AI architecture is a **proposal for team approval**, not an implemented capability. See [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) for provider/model comparison, data handling, security controls and evaluation gates. Core alert and incident workflows must work if the model provider is unavailable.
 
 ## 8. Frontend
 
-React + TypeScript SPA. Initial MVP screens: Overview, Alert Queue, Incident Detail. Use TanStack Query for server state, Zustand only for shared transient UI state, URL parameters for shareable filters/sorting, and virtualized lists if event/alert volumes require them. Render event content as text; escape by default. Use SSE for one-way alert updates only if polling is inadequate; updates must not reorder a row beneath the analyst's cursor.
+React + TypeScript SPA. Initial MVP screens: Overview, Alert Queue, Incident Detail and AI Investigation. Use TanStack Query for server state, Zustand only for shared transient UI state, URL parameters for shareable filters/sorting, and virtualized lists if event/alert volumes require them. Render event content as text; escape by default. Use SSE for one-way alert updates only if polling is inadequate; updates must not reorder a row beneath the analyst's cursor.
 
 ## 9. Reliability and operations
 
@@ -76,4 +80,4 @@ Start with Docker Compose and PostgreSQL. Use structured logs and request/correl
 
 ## 10. Deferred decisions
 
-Redis for measured caching/shared rate limits; RabbitMQ or managed queue if PostgreSQL-backed dispatch is insufficient; Kafka/Redpanda for high-volume replayable streaming; ClickHouse/OpenSearch for demonstrated analytical/search needs; object storage for archival; Kubernetes only when operations require orchestration.
+Redis for measured caching/shared rate limits; RabbitMQ or managed queue if PostgreSQL-backed dispatch is insufficient; Kafka/Redpanda for high-volume replayable streaming; ClickHouse/OpenSearch for demonstrated analytical/search needs; object storage for archival; vector retrieval for a measured cross-incident similarity use case; Kubernetes only when operations require orchestration.

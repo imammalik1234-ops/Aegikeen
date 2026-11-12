@@ -17,6 +17,22 @@ jobs:
   backend:
     name: Backend (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sentinel
+          POSTGRES_PASSWORD: change-me-local-only
+          POSTGRES_DB: sentinel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinel -d sentinel"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://sentinel:change-me-local-only@localhost:5432/sentinel
     strategy:
       fail-fast: false
       matrix:
@@ -34,11 +50,27 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -e '.[dev]'
       - name: Lint
-        run: ruff check app tests
+        run: ruff check app tests migrations
       - name: Check formatting
-        run: ruff format --check app tests
+        run: ruff format --check app tests migrations
       - name: Test
         run: pytest --cov=app --cov-report=term-missing
+
+  windows-configuration:
+    name: Windows configuration paths
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: python -m pip install -e '.[dev]'
+      - name: Test dotenv and import paths
+        run: python -m pytest tests/test_configuration.py
 
   compose:
     name: Docker Compose configuration

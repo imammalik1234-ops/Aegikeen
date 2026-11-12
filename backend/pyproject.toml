@@ -9,7 +9,7 @@ description = "Sentinel security monitoring API and worker"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-  "alembic>=1.14",
+  "alembic>=1.16",
   "fastapi>=0.115",
   "psycopg[binary]>=3.2",
   "pydantic-settings>=2.7",
@@ -33,6 +33,7 @@ include = ["app*"]
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-ra"
+markers = ["postgres: requires PostgreSQL and permission to create disposable test databases"]
 
 [tool.ruff]
 line-length = 100

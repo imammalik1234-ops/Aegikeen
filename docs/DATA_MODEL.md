@@ -659,3 +659,41 @@ Use named constraints consistent with `Base.metadata`. Include both upgrade and 
 ## 10. Implementation boundary
 
 This design does not add domain SQLAlchemy models or migrations by itself. The next implementation slice is organization/source/ingestion persistence, after the event contract in `API_CONTRACTS.md` is treated as the shared v1 interface. The current `0001_baseline` remains empty until the first real domain schema migration is ready.
+
+
+## 11. Database-enforced checks
+
+In addition to foreign keys and uniqueness, use explicit named constraints for values and row invariants. The exact constraint names are migration-owned, but the following invariants are required:
+
+| Table | Database invariant |
+|---|---|
+| organizations | status is `active` or `suspended`; name and slug are non-empty |
+| users | status is `active` or `disabled`; OIDC issuer and subject are non-empty |
+| memberships | role is `owner`, `admin`, `analyst` or `viewer`; status is `invited`, `active` or `suspended` |
+| security_sources | status is `active` or `disabled`; name and source type are non-empty |
+| source_credentials | scopes are non-empty; expiry, when present, is later than creation |
+| ingestion_batches | status is a defined batch state; counts are non-negative; received count equals accepted plus duplicate counts |
+| security_events | event class belongs to the v1 taxonomy; raw payload is a JSON object |
+| outbox_jobs | attempts are non-negative; max attempts is positive; status is a defined outbox state; processing rows have a lease expiry |
+| detection_rules | status is `draft`, `published`, `disabled` or `archived` |
+| detection_rule_versions | version number is positive; checksum is non-empty; published versions have a publication timestamp |
+| alerts | severity and status belong to defined values; first seen is not later than last seen; event count is positive |
+| alert_evidence | evidence role is non-empty |
+| incidents | severity and status belong to defined values; assignment references a same-organization membership |
+| incident_alerts | linked timestamp is non-null |
+| incident_activities | action is non-empty; details is a JSON object |
+| audit_records | actor type matches exactly one actor column; metadata is a JSON object |
+| ai_investigation_runs | status is a defined AI state; token and latency values are non-negative when present |
+| ai_run_evidence | evidence ID is non-empty |
+
+For audit actors, use a named check equivalent to:
+
+```sql
+(actor_type = 'user' AND actor_user_id IS NOT NULL AND actor_source_id IS NULL)
+OR (actor_type = 'source' AND actor_user_id IS NULL AND actor_source_id IS NOT NULL)
+OR (actor_type = 'system' AND actor_user_id IS NULL AND actor_source_id IS NULL)
+```
+
+Add composite tenant-scoped foreign keys from `security_sources.created_by_user_id`, `detection_rule_versions.created_by_user_id`, and `incident_alerts.linked_by_user_id` to `memberships(organization_id, user_id)`. Audit user and source actor references use separate composite foreign keys.
+
+Some business invariants cannot be expressed safely as ordinary row checks (for example, membership must be active at assignment time, or a rule version must remain immutable after publication). Enforce those in domain services and transaction boundaries, and cover them with PostgreSQL integration tests.

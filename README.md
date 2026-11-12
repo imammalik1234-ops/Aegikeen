@@ -55,7 +55,21 @@ docker compose up --build
 - API documentation: <http://localhost:8000/docs>
 - Frontend: <http://localhost:5173>
 
-The initial scaffold only exposes a liveness endpoint. Database models, authentication, ingestion, detections, incidents, and AI features are intentionally delivered through the sprint plan rather than represented as already implemented.
+The backend implements PostgreSQL persistence/migrations, source credential lifecycle,
+strict atomic HTTP ingestion, idempotency, Nginx ingress limits and the leased outbox
+worker. Incident persistence, lifecycle services, HTTP adapters and activity history
+are implemented behind explicit authorization and alert integration boundaries.
+See [backend handover](docs/BACKEND_HANDOVER.md) for exact verification results.
+
+Production detection/normalization and alert generation await Fuad. Human OIDC and
+approved authorization policy are not connected; incident HTTP access denies by
+default. Frontend screens and AI investigation await Ibrahim. RLS is not enabled.
+
+Before Compose startup, set a positive `OUTBOX_MAX_ATTEMPTS` in the root `.env`
+(the example deliberately leaves it blank). API readiness is `/api/v1/health/ready`.
+Only Nginx publishes the HTTP API on port 8000; Uvicorn is internal. Compose does
+not automatically apply migrations. Follow the [operations runbook](docs/OPERATIONS.md)
+for migration, backup, restore, rollback and worker commands.
 
 ### Run backend tests locally
 
@@ -104,4 +118,4 @@ The implementation baselines for data ownership and API/event behavior are docum
 - [Architecture decisions](docs/decisions/) — the rationale behind tenant isolation, atomic batches, the transactional outbox, domain separation and status storage.
 - [Synthetic event examples](docs/contracts/examples/) — representative authentication, process and network events.
 
-These documents define the proposed MVP implementation baseline. The batch ingestion endpoint and domain persistence are contracts to implement, not claims that those features are already live.
+These documents distinguish implemented persistence/ingestion/worker infrastructure from pending detection, human authorization and analyst application integration. Incident routes are documented in [Incident API v1](docs/INCIDENT_API.md).

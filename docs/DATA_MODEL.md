@@ -5,7 +5,7 @@
 **Related work:** SNT-01, SNT-04, SNT-05  
 **Scope:** Initial tenant, ingestion, detection, alert, incident, audit and AI-investigation persistence
 
-This document turns the logical ERD into an implementable relational design. It is the source of truth for the initial schema decisions. It does not claim that these domain tables have already been implemented: the current Alembic baseline is intentionally empty.
+This document turns the logical ERD into an implementable relational design. It is the source of truth for the initial schema decisions. The first eight core tables are implemented by revisions 0002/0003; revision 0004 adds incidents, incident_alerts and incident_activities. Detection/rules/alerts, generic audit and AI tables below remain design contracts. The original 0001 baseline remains intentionally empty.
 
 ## 1. Design principles
 
@@ -340,6 +340,13 @@ The membership row is the authorization relationship. Organization context is de
 
 Show a newly generated source secret once. Rotation creates a new credential; revocation timestamps the old credential. Do not log secret material or place it in event payloads.
 
+[ADR-006](decisions/ADR-006-source-credential-security.md) defines the approved v1
+token format, 32-byte SHA-256 digest, `events:ingest` allowlist and trusted management
+principal boundary. Expiry is an explicit issuance argument (`None` means no expiry).
+Rotation does not revoke automatically; revocation follows deployment/verification
+of the replacement. Organization suspension and source disablement block issuance
+and verification without changing credential lifecycle fields.
+
 ### 4.3 Ingestion batches, events and outbox
 
 **ingestion_batches**
@@ -404,7 +411,7 @@ The database stores JSONB semantics, not the original HTTP byte stream. If byte-
 - Unique constraint `(organization_id, job_type, dedupe_key)`.
 - Composite foreign key to `ingestion_batches(organization_id, id)`.
 
-The initial implementation creates one processing job per accepted batch. Jobs contain references, not duplicated event payloads.
+The initial ingestion service creates one processing job per accepted batch. It must derive the initial `event_batch.process` dedupe key from the persisted batch UUID and test that invariant when ingestion is implemented. The schema retains `(organization_id, job_type, dedupe_key)` uniqueness; it does not independently bind the dedupe key to the batch. Jobs contain references, not duplicated event payloads.
 
 ### 4.4 Detection and alerts
 
@@ -485,6 +492,7 @@ These constraints prevent an alert in one organization from citing an event in a
 - `created_at TIMESTAMPTZ NOT NULL`
 - `updated_at TIMESTAMPTZ NOT NULL`
 - `resolved_at TIMESTAMPTZ NULL`
+- `version INTEGER NOT NULL DEFAULT 1`, positive; required optimistic-concurrency token.
 - Unique constraint `(organization_id, id)`.
 - Composite foreign key `(organization_id, assigned_to_user_id)` to `memberships(organization_id, user_id)`. A null assignee is allowed.
 
@@ -498,7 +506,7 @@ Assignment requires an active membership in service logic. The foreign key preve
 - `linked_at TIMESTAMPTZ NOT NULL`
 - `linked_by_user_id UUID NULL`
 - Composite primary key `(organization_id, incident_id, alert_id)`.
-- Composite foreign keys to the incident, alert and optional membership.
+- Implemented composite foreign keys to incident and optional membership. The alert foreign key awaits Fuad's production alert table and a coordinated migration; the default AlertReader denies creation/linking until integration. See ADR-007.
 
 The association supports explicit analyst grouping and later regrouping. The correlation service must not create duplicate links.
 
@@ -509,6 +517,7 @@ The association supports explicit analyst grouping and later regrouping. The cor
 - `incident_id UUID NOT NULL`
 - `actor_user_id UUID NULL` — null for system-generated activity.
 - `action VARCHAR(64) NOT NULL`
+- `version INTEGER NOT NULL`, positive; unique `(organization_id, incident_id, version)`.
 - `details JSONB NOT NULL DEFAULT '{}'`
 - `created_at TIMESTAMPTZ NOT NULL`
 - Composite foreign key to the incident.
@@ -671,10 +680,10 @@ In addition to foreign keys and uniqueness, use explicit named constraints for v
 | users | status is `active` or `disabled`; OIDC issuer and subject are non-empty |
 | memberships | role is `owner`, `admin`, `analyst` or `viewer`; status is `invited`, `active` or `suspended` |
 | security_sources | status is `active` or `disabled`; name and source type are non-empty |
-| source_credentials | scopes are non-empty; expiry, when present, is later than creation |
+| source_credentials | scopes are non-empty with no NULL or blank elements; scope-name allowlisting belongs to the credential service; expiry, when present, is later than creation |
 | ingestion_batches | status is a defined batch state; counts are non-negative; received count equals accepted plus duplicate counts |
 | security_events | event class belongs to the v1 taxonomy; raw payload is a JSON object |
-| outbox_jobs | attempts are non-negative; max attempts is positive; status is a defined outbox state; processing rows have a lease expiry |
+| outbox_jobs | attempts are non-negative; max attempts is positive; status is a defined outbox state; processing rows have a nonblank worker identity and lease expiry; completed rows have a completion timestamp; pending attempts do not exceed max attempts |
 | detection_rules | status is `draft`, `published`, `disabled` or `archived` |
 | detection_rule_versions | version number is positive; checksum is non-empty; published versions have a publication timestamp |
 | alerts | severity and status belong to defined values; first seen is not later than last seen; event count is positive |
@@ -697,3 +706,7 @@ OR (actor_type = 'system' AND actor_user_id IS NULL AND actor_source_id IS NULL)
 Add composite tenant-scoped foreign keys from `security_sources.created_by_user_id`, `detection_rule_versions.created_by_user_id`, and `incident_alerts.linked_by_user_id` to `memberships(organization_id, user_id)`. Audit user and source actor references use separate composite foreign keys.
 
 Some business invariants cannot be expressed safely as ordinary row checks (for example, membership must be active at assignment time, or a rule version must remain immutable after publication). Enforce those in domain services and transaction boundaries, and cover them with PostgreSQL integration tests.
+
+## Incident implementation boundary
+
+See [ADR-007](decisions/ADR-007-incident-integration-boundaries.md) and [Incident API](INCIDENT_API.md). Incident severity is derived from verified alerts; lifecycle and resolution timestamps are checked. Each mutation locks the case and commits its next version with one actor-scoped activity. Generic audit_records remain planned; incident_activities supply the implemented case audit trail. No role-to-permission mapping is inferred.

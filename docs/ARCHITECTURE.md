@@ -44,7 +44,7 @@ The worker must not depend on a live HTTP request. Each request and worker unit 
 
 Every tenant-owned record carries `organization_id`. The backend derives organization context from the authenticated principal and verified membership, never from an untrusted client field alone. Add PostgreSQL RLS as defense in depth after the team agrees how transaction-local tenant context is set and tested. Cross-tenant negative tests are release-blocking.
 
-Human users authenticate through OIDC. Security sources use separately managed source credentials with limited ingestion scope; store only a credential hash and show a newly created secret once. Enforce object-level authorization on every alert, incident, source, and event access.
+Human users will authenticate through OIDC; the issuer/audience/signature/claims verifier is not implemented. Incident HTTP dependencies deny by default until real authentication and explicit authorization providers are connected. Security sources use separately managed source credentials with limited ingestion scope; store only a credential hash and show a newly created secret once. Enforce object-level authorization on every alert, incident, source, and event access.
 
 ## 6. Event pipeline
 
@@ -52,7 +52,7 @@ Human users authenticate through OIDC. Security sources use separately managed s
 - Validate source identity, payload shape, size, timestamp and supported event type.
 - In one database transaction, persist accepted events, ingestion results and durable processing/outbox records.
 - Acknowledge only after commit.
-- Deduplicate on the agreed source-scoped event identity; document behavior for partial invalid batches.
+- Deduplicate on the agreed source-scoped event identity; reject the whole batch if any event is invalid.
 - Worker claims work safely, normalizes the event, evaluates versioned rules and writes alerts/evidence idempotently.
 - Preserve original payload and normalized representation, plus schema version and both occurrence/receipt timestamps.
 
@@ -81,3 +81,9 @@ Start with Docker Compose and PostgreSQL. Use structured logs and request/correl
 ## 11. Deferred decisions
 
 Redis for measured caching/shared rate limits; RabbitMQ or managed queue if PostgreSQL-backed dispatch is insufficient; Kafka/Redpanda for high-volume replayable streaming; ClickHouse/OpenSearch for demonstrated analytical/search needs; object storage for archival; Kubernetes only when operations require orchestration.
+
+## 12. Implementation and integration status
+
+Persistence (11 tables), source credentials, atomic HTTP ingestion, Nginx ingress and PostgreSQL leased worker infrastructure are implemented. Incident transactions, version fencing and actor activity are implemented and tested with explicit test providers. The production handler registry is empty: accepted event_batch.process jobs wait without consuming attempts.
+
+Fuad owns normalizer/detection/rule/alert persistence and the transactional alert-reference adapter. No production detection substitute exists. Human identity verification and approved authorization policy remain integration decisions; role names never imply grants. Ibrahim owns functional analyst screens and AI. RLS and generic audit persistence remain planned. See [ADR-007](decisions/ADR-007-incident-integration-boundaries.md), [handover](BACKEND_HANDOVER.md), and [operations](OPERATIONS.md) for verification and limits.

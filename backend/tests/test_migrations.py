@@ -1,4 +1,6 @@
 import importlib.util
+import subprocess
+import sys
 from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, Mock
@@ -11,9 +13,12 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.dialects.postgresql.psycopg import PGDialect_psycopg
 from sqlalchemy.engine import URL, Engine, make_url
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
+from app.db import models
 from app.db.base import Base
+from app.db.models import __all__ as domain_models
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -90,7 +95,47 @@ def test_environment_uses_settings_and_shared_metadata(monkeypatch: pytest.Monke
     assert options["url"] == url
     assert options["target_metadata"] is Base.metadata
     assert options["compare_type"] is True
+    assert options["compare_server_default"] is True
     assert options["literal_binds"] is True
+
+
+@pytest.mark.parametrize("remove_registry", [False, True])
+def test_alembic_registration_in_fresh_process(remove_registry: bool) -> None:
+    code = """
+import sys
+from pathlib import Path
+from unittest.mock import Mock
+from alembic.config import Config
+import alembic
+from app.db.base import Base
+assert not Base.metadata.tables, 'metadata was populated before loading env.py'
+environment = Path(sys.argv[1])
+context = Mock()
+context.config = Config(str(environment.parent.parent / 'alembic.ini'))
+context.is_offline_mode.return_value = True
+context.begin_transaction.return_value = __import__('io').StringIO()
+alembic.context = context
+source = environment.read_text()
+if sys.argv[2] == 'True':
+    source = '\\n'.join(line for line in source.splitlines()
+                       if not line.startswith('from app.db import models'))
+exec(compile(source, str(environment), 'exec'), {'__name__': 'isolated_migration_environment'})
+expected = {'organizations', 'users', 'memberships', 'security_sources',
+            'source_credentials', 'ingestion_batches', 'security_events', 'outbox_jobs'}
+assert set(context.configure.call_args.kwargs['target_metadata'].tables) == expected
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code, str(BACKEND / "migrations/env.py"), str(remove_registry)],
+        cwd=BACKEND,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if remove_registry:
+        assert result.returncode != 0
+        assert "AssertionError" in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
 
 
 def test_offline_upgrade_and_downgrade_from_another_directory(
@@ -125,7 +170,7 @@ def test_postgres_migration_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
     created = False
     try:
         with admin_engine.connect() as connection:
-            connection.exec_driver_sql(f'CREATE DATABASE "{name}"')
+            connection.exec_driver_sql(f'CREATE DATABASE "{name}" TEMPLATE template0')
         created = True
         # Include the previously dangerous query selector in the real PostgreSQL cycle.
         conflicting = admin_engine.url.update_query_dict(
@@ -135,11 +180,149 @@ def test_postgres_migration_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(settings, "database_url", url.render_as_string(hide_password=False))
         test_engine = create_engine(url)
         config = migration_config()
+        with test_engine.connect() as connection:
+            assert connection.scalar(text("SELECT current_database()")) == name
+            assert inspect(connection).get_table_names() == []
+            assert MigrationContext.configure(connection).get_current_revision() is None
+        command.upgrade(config, "0001_baseline")
+        with test_engine.connect() as connection:
+            assert inspect(connection).get_table_names() == ["alembic_version"]
         upgrade_verified_database(test_engine, name, config)
         with test_engine.connect() as connection:
-            assert MigrationContext.configure(connection).get_current_revision() == "0001_baseline"
-            assert inspect(connection).get_table_names() == ["alembic_version"]
+            assert (
+                MigrationContext.configure(connection).get_current_revision() == "0003_core_checks"
+            )
+            assert set(inspect(connection).get_table_names()) == {
+                "alembic_version",
+                *Base.metadata.tables,
+            }
+            assert len(domain_models) == 8
+            assert int(connection.scalar(text("SHOW server_version_num"))) // 10000 == 17
         command.check(config)
+        command.downgrade(config, "0002_core_domain")
+        with test_engine.connect() as connection:
+            checks = {
+                c["name"]
+                for table in ("source_credentials", "outbox_jobs")
+                for c in inspect(connection).get_check_constraints(table)
+            }
+            assert not checks & {
+                "ck_source_credentials_scope_elements",
+                "ck_outbox_jobs_processing_worker",
+                "ck_outbox_jobs_completed_timestamp",
+                "ck_outbox_jobs_pending_attempts",
+            }
+        # Exercise an upgrade from real 0002 data, including rollback on invalid rows.
+        with test_engine.begin() as connection:
+
+            def insert(model, **values):
+                return connection.scalar(
+                    model.__table__.insert().values(**values).returning(model.id)
+                )
+
+            organization = insert(
+                models.Organization, name="Migration", slug="migration", status="active"
+            )
+            source = insert(
+                models.SecuritySource,
+                organization_id=organization,
+                name="source",
+                source_type="agent",
+                status="active",
+            )
+            batch = insert(
+                models.IngestionBatch,
+                organization_id=organization,
+                source_id=source,
+                idempotency_key="migration",
+                request_hash=b"request",
+                status="duplicate",
+                received_count=0,
+                accepted_count=0,
+                duplicate_count=0,
+                response_snapshot={},
+            )
+            credential = insert(
+                models.SourceCredential,
+                organization_id=organization,
+                source_id=source,
+                credential_prefix="hint",
+                credential_hash=b"digest",
+                scopes=[None],
+            )
+            job = insert(
+                models.OutboxJob,
+                organization_id=organization,
+                ingestion_batch_id=batch,
+                job_type="event_batch.process",
+                dedupe_key=str(batch),
+                status="completed",
+                max_attempts=5,
+            )
+        with pytest.raises(IntegrityError) as error:
+            command.upgrade(config, "head")
+        assert error.value.orig.diag.constraint_name == "ck_source_credentials_scope_elements"
+        with test_engine.begin() as connection:
+            connection.execute(
+                models.SourceCredential.__table__.update()
+                .where(models.SourceCredential.id == credential)
+                .values(scopes=["custom:scope"])
+            )
+        with pytest.raises(IntegrityError) as error:
+            command.upgrade(config, "head")
+        assert error.value.orig.diag.constraint_name == "ck_outbox_jobs_completed_timestamp"
+        with test_engine.begin() as connection:
+            assert (
+                MigrationContext.configure(connection).get_current_revision() == "0002_core_domain"
+            )
+            assert "ck_source_credentials_scope_elements" not in {
+                c["name"] for c in inspect(connection).get_check_constraints("source_credentials")
+            }
+            connection.execute(
+                models.OutboxJob.__table__.update()
+                .where(models.OutboxJob.id == job)
+                .values(completed_at=text("now()"))
+            )
+        command.upgrade(config, "head")
+        with test_engine.connect() as connection:
+            assert (
+                connection.scalar(
+                    text("SELECT credential_hash FROM source_credentials WHERE id=:id"),
+                    {"id": credential},
+                )
+                == b"digest"
+            )
+            assert (
+                connection.scalar(
+                    text("SELECT ingestion_batch_id FROM outbox_jobs WHERE id=:id"), {"id": job}
+                )
+                == batch
+            )
+        command.check(config)
+        command.downgrade(config, "0001_baseline")
+        with test_engine.connect() as connection:
+            assert inspect(connection).get_table_names() == ["alembic_version"]
+            # Table removal must also remove all domain indexes and constraints.
+            assert (
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' "
+                        "AND tablename <> 'alembic_version'"
+                    )
+                )
+                == 0
+            )
+            assert (
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM pg_constraint c "
+                        "JOIN pg_class t ON t.oid = c.conrelid "
+                        "JOIN pg_namespace n ON n.oid = t.relnamespace "
+                        "WHERE n.nspname = 'public' AND t.relname <> 'alembic_version'"
+                    )
+                )
+                == 0
+            )
         command.downgrade(config, "base")
         with test_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_revision() is None
@@ -147,7 +330,8 @@ def test_postgres_migration_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
         with test_engine.connect() as connection:
             assert connection.execute(
                 text("SELECT version_num FROM alembic_version")
-            ).scalar_one() == ("0001_baseline")
+            ).scalar_one() == ("0003_core_checks")
+        command.check(config)
     finally:
         try:
             if test_engine is not None:

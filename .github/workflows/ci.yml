@@ -40,6 +40,14 @@ jobs:
       - name: Test
         run: pytest --cov=app --cov-report=term-missing
 
+  compose:
+    name: Docker Compose configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
   frontend:
     name: Frontend
     runs-on: ubuntu-latest

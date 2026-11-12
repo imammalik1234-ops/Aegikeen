@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinel.invalid/schemas/event-batch-response-v1.schema.json",
+  "title": "Sentinel Event Batch Response v1",
+  "type": "object",
+  "required": [
+    "batch_id",
+    "status",
+    "received_count",
+    "accepted_count",
+    "duplicate_count",
+    "events"
+  ],
+  "properties": {
+    "batch_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "enum": [
+        "accepted",
+        "duplicate"
+      ]
+    },
+    "received_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "accepted_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "duplicate_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "index",
+          "external_event_id",
+          "outcome",
+          "event_id"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "external_event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "outcome": {
+            "enum": [
+              "accepted",
+              "duplicate"
+            ]
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$comment": "HTTP 202 is used when status is accepted and accepted_count > 0. HTTP 200 is used when all events are duplicates. Counts reconcile with events.length."
+}

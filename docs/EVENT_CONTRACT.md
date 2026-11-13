@@ -1,36 +1,42 @@
-# Sentinel Event Contract — Draft
+# Sentinel Event Contract v1
 
-**Status:** Draft for Fuad + Abdulmalik review in Sprint 1. This is not yet a stable public API.
+**Status:** Accepted ingestion boundary; normalization and detection integration pending.
 
-## Required envelope fields
+Sources send `{"events": [...]}` to `POST /api/v1/events/batch` with a source
+Bearer credential and an `Idempotency-Key`. Each event has exactly these fields:
 
-- `event_id`: stable producer-generated identifier (string/UUID as agreed).
-- `source_id`: registered Sentinel source identity (derived from source credential where possible; do not trust a body field as authorization).
-- `event_type`: namespaced event type mapped to the agreed canonical class.
-- `occurred_at`: producer-observed UTC timestamp.
-- `received_at`: assigned by Sentinel at ingestion.
-- `severity`: canonical Sentinel severity enum.
-- `raw_payload`: original source data retained as evidence.
-- `normalized_payload`: canonical fields for detection and search.
-- `schema_version`: version of the normalization contract.
+| Field | Ownership and validation |
+|---|---|
+| `schema_version` | Exactly `1.0` |
+| `external_event_id` | Nonempty producer identifier, at most 255 characters; scoped to authenticated source and organization |
+| `event_class` | `authentication`, `process`, or `network` |
+| `event_type` | An allowlisted type matching the class |
+| `occurred_at` | RFC 3339 with explicit offset; normalized to UTC |
+| `payload` | Extensible JSON object with source observations |
 
-## Initial event families to decide
+Other envelope fields are rejected. Sources must not submit `organization_id`,
+`source_id`, internal `event_id`, `received_at`, `severity`, `raw_payload`, or
+`normalized_payload` as envelope fields. Vendor-specific severity inside
+`payload` is informational; only deterministic versioned rules assign Sentinel
+alert severity. AI cannot assign severity or change workflow state.
 
-1. Authentication: success, failure, account lockout, privilege change.
-2. Process/endpoint: process start, suspicious execution, persistence-related activity.
-3. Network: connection observed, denied connection, unusual destination.
-4. System/audit: configuration change, service change, security control disabled.
-5. Cloud/identity: sign-in, role change, API credential or policy change.
+Verified credentials determine organization/source identity. Sentinel assigns
+internal event IDs and receipt timestamps. Persistence retains the validated
+envelope as `raw_payload`; the normalizer writes `normalized_payload` separately.
 
-## Time and identity rules
+Current allowlisted types:
 
-- Store timestamps in UTC.
-- Distinguish occurrence time from receipt time.
-- Deduplication key must be stable and scoped to the registered source/organization.
-- Preserve raw input; normalization must be versioned and must not overwrite original evidence.
-- Apply maximum body, batch, string and nesting limits.
-- Do not place credentials or unnecessary personal data in event payloads.
+- Authentication: `authentication.login.succeeded`, `authentication.login.failed`, `authentication.mfa.failed`.
+- Process: `process.started`, `process.terminated`.
+- Network: `network.connection.allowed`, `network.connection.denied`, `network.dns.query`.
 
-## Envelope compatibility
+Batches are atomic, bounded to 100 events and 1 MiB. Each compact UTF-8 event and
+payload is bounded to 256 KiB. Deployments may lower these ceilings. Sorted-key,
+compact UTF-8 JSON with UTC-normalized occurrence time feeds SHA-256 hashes.
+Exact retries do not duplicate events/outbox work; conflicting identities reject
+the entire transaction.
 
-Evaluate a CloudEvents-compatible envelope and a selected OCSF class subset. Claim conformance only after explicit conformance tests.
+See [API contracts](API_CONTRACTS.md), [JSON schema](contracts/event-v1.schema.json),
+and [examples](contracts/examples/). These describe the same strict ingress
+contract exposed by OpenAPI. Class-specific normalization remains Fuad's
+responsibility. No CloudEvents or OCSF conformance is claimed.

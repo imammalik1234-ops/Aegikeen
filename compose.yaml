@@ -1,4 +1,15 @@
 services:
+  nginx:
+    image: nginx:stable-alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./deploy/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
   db:
     image: postgres:17-alpine
     environment:
@@ -19,11 +30,17 @@ services:
   api:
     build:
       context: ./backend
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    image: sentinel-backend:local
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://sentinel:change-me-local-only@db:5432/sentinel}
-    ports:
-      - "8000:8000"
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:?Set OUTBOX_MAX_ATTEMPTS to a positive integer}
+      INGESTION_MAX_EVENTS: ${INGESTION_MAX_EVENTS:-100}
+      INGESTION_MAX_BODY_BYTES: ${INGESTION_MAX_BODY_BYTES:-1048576}
+      INGESTION_MAX_EVENT_BYTES: ${INGESTION_MAX_EVENT_BYTES:-262144}
+      INGESTION_MAX_PAYLOAD_BYTES: ${INGESTION_MAX_PAYLOAD_BYTES:-262144}
+    expose:
+      - "8000"
     volumes:
       - ./backend:/app
     depends_on:
@@ -44,16 +61,32 @@ services:
     restart: unless-stopped
 
   worker:
+    # Detection handler integration is pending; opt in only when it is installed.
+    profiles: ["processing"]
     build:
       context: ./backend
+    image: sentinel-backend:local
     command: python -m app.workers.runner
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://sentinel:change-me-local-only@db:5432/sentinel}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:?Set OUTBOX_MAX_ATTEMPTS to a positive integer}
+      OUTBOX_LEASE_SECONDS: ${OUTBOX_LEASE_SECONDS:?Set a positive worker lease duration}
+      OUTBOX_RETRY_BASE_SECONDS: ${OUTBOX_RETRY_BASE_SECONDS:?Set a positive retry base}
+      OUTBOX_RETRY_CAP_SECONDS: ${OUTBOX_RETRY_CAP_SECONDS:?Set a retry cap at least as large as the base}
+      OUTBOX_POLL_SECONDS: ${OUTBOX_POLL_SECONDS:?Set a positive worker poll interval}
     volumes:
       - ./backend:/app
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.workers.runner", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    # Allow an in-flight handler to finish under the example 60-second lease.
+    stop_grace_period: 70s
     restart: unless-stopped
 
   frontend:

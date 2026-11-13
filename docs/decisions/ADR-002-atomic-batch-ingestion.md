@@ -12,7 +12,7 @@ Security sources retry requests after timeouts and connection failures. A sender
 
 V1 batch ingestion uses **all-or-nothing request validation** and two levels of idempotency.
 
-1. Validate the entire envelope and every event before database writes. Any schema, size, unsupported-type or duplicate-within-request validation error returns 422 and writes nothing.
+1. Validate the entire envelope and every event before database writes. Schema, unsupported-type and duplicate-within-request validation errors return 422 and write nothing. Body, serialized-event, payload or batch-count size-limit failures use 413 `REQUEST_TOO_LARGE`, consistent with `API_CONTRACTS.md`.
 2. Require an `Idempotency-Key`, unique within `(organization_id, source_id)`.
 3. Hash the canonical validated request. Same key/same hash replays the exact stored response and batch ID. Same key/different hash returns 409.
 4. Identify an event by `(organization_id, source_id, external_event_id)`.

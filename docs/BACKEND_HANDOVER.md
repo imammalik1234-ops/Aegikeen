@@ -73,7 +73,9 @@ handler_ready=false, graceful worker shutdown, and fresh database migration plus
 custom-format backup/restore. The first run exposed an unreliable `compose port`
 output assumption in the verifier; the follow-up inspects actual Docker host
 bindings. No application publication policy changed. This document-only follow-up
-records the successful code run; the PR checks show the latest HEAD result.
+records the successful code run. A subsequent configuration follow-up forwards
+optional ingestion limits through Compose and adds a real container override check;
+the PR checks show the latest HEAD result.
 
 ## GitHub issue matrix
 

@@ -35,6 +35,10 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://sentinel:change-me-local-only@db:5432/sentinel}
       OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:?Set OUTBOX_MAX_ATTEMPTS to a positive integer}
+      INGESTION_MAX_EVENTS: ${INGESTION_MAX_EVENTS:-100}
+      INGESTION_MAX_BODY_BYTES: ${INGESTION_MAX_BODY_BYTES:-1048576}
+      INGESTION_MAX_EVENT_BYTES: ${INGESTION_MAX_EVENT_BYTES:-262144}
+      INGESTION_MAX_PAYLOAD_BYTES: ${INGESTION_MAX_PAYLOAD_BYTES:-262144}
     expose:
       - "8000"
     volumes:

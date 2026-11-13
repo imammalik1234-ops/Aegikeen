@@ -95,6 +95,17 @@ jobs:
           docker compose --env-file .env.example exec -T nginx nginx -t
       - name: Migrate disposable CI Compose database
         run: docker compose --env-file .env.example exec -T api alembic upgrade head
+      - name: Verify configured ingestion limits reach the container
+        env:
+          INGESTION_MAX_EVENTS: '2'
+          INGESTION_MAX_BODY_BYTES: '1024'
+          INGESTION_MAX_EVENT_BYTES: '256'
+          INGESTION_MAX_PAYLOAD_BYTES: '128'
+        run: >-
+          docker compose --env-file .env.example run --rm --no-deps api
+          python -c "from app.core.config import settings as s;
+          assert (s.ingestion_max_events, s.ingestion_max_body_bytes,
+          s.ingestion_max_event_bytes, s.ingestion_max_payload_bytes) == (2, 1024, 256, 128)"
       - name: Exercise ingress limits and safe logging
         run: python deploy/nginx/verify_runtime.py
       - name: Verify isolated database backup and restore

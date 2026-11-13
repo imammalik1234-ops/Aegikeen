@@ -27,6 +27,8 @@ of the current working directory; OS environment variables take precedence.
 Retry uses equal jitter in [half ceiling, ceiling], where the ceiling grows
 exponentially to the cap. API and worker use the explicitly configured attempts
 policy; new jobs store it. Existing jobs retain their persisted policy.
+Compose explicitly forwards the four optional ingestion-limit variables to the API;
+root `.env` or shell overrides can lower the defaults. CI checks this in a real container.
 
 ## Clean local deployment
 

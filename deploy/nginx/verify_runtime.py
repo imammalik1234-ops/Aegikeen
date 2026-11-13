@@ -28,10 +28,25 @@ def request(raw: bytes) -> tuple[int, dict[str, str], bytes]:
 
 def main() -> None:
     compose = ["docker", "compose", "--env-file", ".env.example"]
-    published = subprocess.run(
-        [*compose, "port", "api", "8000"], capture_output=True, text=True, check=False
+    api_id = subprocess.run(
+        [*compose, "ps", "-q", "api"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert api_id
+    bindings = json.loads(
+        subprocess.run(
+            [
+                "docker",
+                "inspect",
+                "--format",
+                "{{json .HostConfig.PortBindings}}",
+                api_id,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
     )
-    assert not published.stdout.strip(), "Uvicorn must not be host-published"
+    assert not bindings, "Uvicorn must not be host-published"
     status, headers, body = request(
         (
             f"GET /api/v1/health/live?token={FAKE_TOKEN} HTTP/1.1\r\n"

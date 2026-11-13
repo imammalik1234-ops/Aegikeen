@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "external_event_id": "fixture-network-0001",
+  "event_class": "network",
+  "event_type": "network.connection.denied",
+  "occurred_at": "2026-11-12T08:32:15Z",
+  "payload": {
+    "source_ip": "192.0.2.15",
+    "destination_ip": "198.51.100.25",
+    "destination_port": 443,
+    "protocol": "tcp",
+    "direction": "outbound",
+    "action": "denied",
+    "host": "workstation-17"
+  }
+}

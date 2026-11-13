@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinel.invalid/schemas/event-v1.schema.json",
+  "title": "Sentinel Security Event v1",
+  "description": "One untrusted source event. Source identity, tenant ownership and receipt time are supplied by Sentinel.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/authenticationEvent"
+    },
+    {
+      "$ref": "#/$defs/processEvent"
+    },
+    {
+      "$ref": "#/$defs/networkEvent"
+    }
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "external_event_id",
+        "event_class",
+        "event_type",
+        "occurred_at",
+        "payload"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "1.0"
+        },
+        "external_event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "event_class": {
+          "type": "string"
+        },
+        "event_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|[+-][0-9]{2}:[0-9]{2})$",
+          "description": "RFC 3339 timestamp with explicit UTC offset."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Class-specific untrusted source fields."
+        }
+      },
+      "additionalProperties": false
+    },
+    "authenticationEvent": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "event_class": {
+              "const": "authentication"
+            },
+            "event_type": {
+              "enum": [
+                "authentication.login.succeeded",
+                "authentication.login.failed",
+                "authentication.mfa.failed"
+              ]
+            },
+            "payload": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "processEvent": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "event_class": {
+              "const": "process"
+            },
+            "event_type": {
+              "enum": [
+                "process.started",
+                "process.terminated"
+              ]
+            },
+            "payload": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "networkEvent": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "properties": {
+            "event_class": {
+              "const": "network"
+            },
+            "event_type": {
+              "enum": [
+                "network.connection.allowed",
+                "network.connection.denied",
+                "network.dns.query"
+              ]
+            },
+            "payload": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "external_event_id": "fixture-auth-0001",
+  "event_class": "authentication",
+  "event_type": "authentication.login.failed",
+  "occurred_at": "2026-11-12T08:30:00Z",
+  "payload": {
+    "username": "analyst01",
+    "source_ip": "192.0.2.15",
+    "result": "failure",
+    "method": "password",
+    "host": "workstation-17"
+  }
+}

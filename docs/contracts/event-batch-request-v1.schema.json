@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinel.invalid/schemas/event-batch-request-v1.schema.json",
+  "title": "Sentinel Event Batch Request v1",
+  "type": "object",
+  "required": [
+    "events"
+  ],
+  "properties": {
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "$ref": "event-v1.schema.json"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$comment": "Application validation additionally enforces unique external_event_id values per request, 256 KiB serialized per event and 1 MiB request size."
+}

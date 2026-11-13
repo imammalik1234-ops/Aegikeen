@@ -93,3 +93,15 @@ Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before making the first change.
 ## Security
 
 Never commit `.env`, real credentials, customer data, private keys, access tokens, or unredacted production logs. See [`SECURITY.md`](SECURITY.md).
+
+
+## Technical contracts
+
+The implementation baselines for data ownership and API/event behavior are documented here:
+
+- [Data Model v1](docs/DATA_MODEL.md) — tenant boundaries, relational entities, constraints, indexes and migration order.
+- [API and Event Contracts v1](docs/API_CONTRACTS.md) — source authentication, event envelope, batch semantics, idempotency, errors and worker handoff.
+- [Architecture decisions](docs/decisions/) — the rationale behind tenant isolation, atomic batches, the transactional outbox, domain separation and status storage.
+- [Synthetic event examples](docs/contracts/examples/) — representative authentication, process and network events.
+
+These documents define the proposed MVP implementation baseline. The batch ingestion endpoint and domain persistence are contracts to implement, not claims that those features are already live.
